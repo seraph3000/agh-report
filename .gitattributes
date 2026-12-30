@@ -1,0 +1,2 @@
+# Windowsで取り出しても、改行をLFのまま保つ(CRLFだとinstall.shが動かない)
+* text=auto eol=lf

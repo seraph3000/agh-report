@@ -1,0 +1,16 @@
+labels/companiesdb.json
+
+  Source:   https://github.com/AdguardTeam/companiesdb (dist/trackers.json)
+  Credit:   AdGuard. The data is based on WhoTracks.me by Ghostery
+            (https://github.com/whotracksme/whotracks.me)
+  License:  Creative Commons Attribution-ShareAlike 4.0 International
+            https://creativecommons.org/licenses/by-sa/4.0/
+  Changes:  Kept only tracker names and domains, grouped the domains by name,
+            and moved the domains in the "pornvertising" category to a list
+            whose names are not shown.
+
+The file remains under CC BY-SA 4.0, separately from the MIT license of the
+program.
+
+AdGuard and AdGuard Home are trademarks of their owner. Company and service
+names in labels/ only identify who operates a domain.

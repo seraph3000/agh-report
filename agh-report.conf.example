@@ -1,0 +1,46 @@
+# agh-report の設定 / Settings for agh-report
+# 書いていない項目は、# の付いた行の値になる / Lines starting with # show the defaults
+
+[adguard]
+# querylog.json がある場所(AdGuard Home の dir_path を変えている時は合わせる)
+# Folder that holds querylog.json
+#log_dir = /opt/AdGuardHome/data
+
+[report]
+# 画面の言葉。lang/ にあるファイル名: ja / en
+# Language: a file name in lang/
+lang = ja
+
+# 見出し。空なら言葉のファイルにある名前 / Page title. Empty = title in the language file
+#title =
+
+# 時刻帯(例: Asia/Tokyo)。空ならサーバーの時刻 / Time zone. Empty = server time
+#timezone =
+
+# カレンダーの左端: sunday / monday
+#week_start = sunday
+
+# 相手を何件まで名前で並べるか / How many names to list
+#top = 8
+
+# 通算の目標。0 なら出さない / Goal for the total count. 0 = off
+#goal = 0
+
+[labels]
+# 呼び名のファイル。左が優先。空にすると、すべてドメイン名のまま
+# Label files in labels/, first one wins. Empty = show plain domain names
+#files = extra.json, companiesdb.json
+
+# 呼び名のない相手: domain = ドメイン名をそのまま載せる / hide = 「そのほか全部」にまとめる
+# Domains without a label: domain = show the domain / hide = fold into "Everything else"
+#unknown = domain
+
+[paths]
+#store = /var/lib/agh-report
+#web = /srv/agh-report
+
+[web]
+# --serve で配る時だけ使う。家のLANで見るなら、このサーバーのLAN側のIPアドレスにする
+# Used by --serve only. Set your server's LAN address to open it from other devices
+#listen = 127.0.0.1
+#port = 8081

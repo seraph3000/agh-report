@@ -1,0 +1,17 @@
+[Unit]
+Description=AdGuard Home report (web, LAN only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=nobody
+ExecStart=@PYTHON@ /opt/agh-report/agh-report.py --serve
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

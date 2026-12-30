@@ -1,0 +1,9 @@
+[Unit]
+Description=AdGuard Home report (build)
+
+[Service]
+Type=oneshot
+Environment=PYTHONIOENCODING=utf-8
+ExecStart=@PYTHON@ /opt/agh-report/agh-report.py
+Nice=19
+IOSchedulingClass=idle
