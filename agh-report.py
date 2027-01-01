@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# =====================================================================
+# agh-report - Hourly static reports for AdGuard Home
+#
+# Copyright (c) 2026 Seraph3000
+# https://github.com/seraph3000/agh-report
+# =====================================================================
 """agh-report: AdGuard Home のクエリログを毎時集計して、静的なHTMLを作る(AWStatsと同じ考え方)。
 
   agh-report.py             前回の続きだけ読んで集計に足し、変わったページを作る(毎時、timerから)

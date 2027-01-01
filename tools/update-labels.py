@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# =====================================================================
+# agh-report - Label data updater
+#
+# Copyright (c) 2026 Seraph3000
+# https://github.com/seraph3000/agh-report
+# =====================================================================
 """AdGuard公式の会社名データ(AdguardTeam/companiesdb)から labels/companiesdb.json を作る。
 
   update-labels.py                  最新のデータを取ってきて作る

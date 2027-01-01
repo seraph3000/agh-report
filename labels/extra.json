@@ -1,4 +1,5 @@
 {
+  "_copyright": "Copyright (c) 2026 Seraph3000 https://github.com/seraph3000/agh-report",
   "_about": "agh-report の補足の呼び名。companiesdb.json にない相手と、名前が分かりにくい相手をここで決める / Extra labels for agh-report",
   "_hidden": ["dmm.co.jp", "duga.jp", "sokmil-ad.com", "phncdn.com", "pornhub.com", "txxx.com", "xhamster.com", "xhamsterlive.com", "xnxx.com", "xnxx-cdn.com", "xvideos.com", "xvideos-cdn.com"],
   "Google Ads": {"ja": "Google 広告", "domains": ["doubleclick.net", "doubleclick.com", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "googletagservices.com", "2mdn.net", "admob.com", "adtrafficquality.google", "googleads.com"]},

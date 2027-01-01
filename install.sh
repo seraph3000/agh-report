@@ -1,4 +1,11 @@
 #!/bin/sh
+# =====================================================================
+# agh-report - Installer
+#
+# Copyright (c) 2026 Seraph3000
+# https://github.com/seraph3000/agh-report
+# =====================================================================
+#
 # agh-report を入れる・入れ替える。root で動かす / Install or upgrade. Run as root
 #   sh install.sh             プログラムだけ入れ替える。設定がなければ見本を置く
 #   sh install.sh 設定の場所   その中の設定・言葉・呼び名を /etc/agh-report に入れる

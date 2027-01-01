@@ -1,3 +1,10 @@
+# =====================================================================
+# agh-report - systemd service (web)
+#
+# Copyright (c) 2026 Seraph3000
+# https://github.com/seraph3000/agh-report
+# =====================================================================
+
 [Unit]
 Description=AdGuard Home report (web, LAN only)
 After=network-online.target
