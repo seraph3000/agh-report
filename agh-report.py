@@ -34,7 +34,7 @@ from collections import Counter
 from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = 9                 # 見た目や集計のしかたを変えたら上げる(全ページが作り直される)
+VERSION = 10                # 見た目や集計のしかたを変えたら上げる(全ページが作り直される)
 STORE_VERSION = 4           # 記録の形。変えると、残っているログを頭から数え直す
 OTHER = ""                  # 名前を出さない相手(「そのほか全部」にまとめる)
 
@@ -42,7 +42,7 @@ OTHER = ""                  # 名前を出さない相手(「そのほか全部�
 # ---------------------------------------------------------------- 設定
 DEFAULTS = {
     "adguard": {"log_dir": "/opt/AdGuardHome/data"},
-    "report": {"lang": "en", "title": "", "timezone": "", "week_start": "sunday", "top": "8", "goal": "0"},
+    "report": {"lang": "en", "title": "", "timezone": "", "week_start": "sunday", "top": "8", "goal": "0", "goal_reset": "no"},
     "labels": {"files": "extra.json, companiesdb.json", "unknown": "domain"},
     "paths": {"store": "/var/lib/agh-report", "web": "/srv/agh-report"},
     "web": {"listen": "127.0.0.1", "port": "8081"},
@@ -87,6 +87,7 @@ class Config(object):
         self.lang, self.title, self.timezone = r["lang"], r["title"], r["timezone"]
         self.monday = self.choice(r, "week_start", ("sunday", "monday")) == "monday"
         self.top, self.goal = self.number(r, "top", 1), self.number(r, "goal", 0)
+        self.reset = self.choice(r, "goal_reset", ("yes", "no")) == "yes"
         self.label_files = [x.strip() for x in cp["labels"]["files"].split(",") if x.strip()]
         self.unknown = self.choice(cp["labels"], "unknown", ("domain", "hide"))
         self.listen, self.port = cp["web"]["listen"], self.number(cp["web"], "port", 1)
@@ -330,8 +331,8 @@ def write(path, text, mode):
 
 # ---------------------------------------------------------------- ページ
 CSS = """
-:root{color-scheme:light;--page:#f6f6f4;--card:#fff;--ink:#191919;--sub:#5f5f5f;--line:#e4e4e1;--bar:#257de0;--track:#cce3fd}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#101010;--card:#191919;--ink:#efefef;--sub:#a5a5a5;--line:#333;--bar:#338ced;--track:#0f4a96}}
+:root{color-scheme:light;--page:#f6f6f4;--card:#fff;--ink:#191919;--sub:#5f5f5f;--line:#e4e4e1;--bar:#257de0;--track:#e4e4e1}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#101010;--card:#191919;--ink:#efefef;--sub:#a5a5a5;--line:#333;--bar:#338ced;--track:#3a3a3a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.7 "Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI",Meiryo,sans-serif}
 main{max-width:820px;margin:0 auto;padding:28px 16px 48px}
@@ -465,6 +466,25 @@ class Pages(object):
     def __init__(self, conf, lang, labels, days, st):
         self.conf, self.L, self.labels, self.days, self.st = conf, lang, labels, days, st
         self.today = local(time.time())[:10]
+        self.goals = self.reached()
+
+    def reached(self):
+        """目標に届いた記録 [(何周目, 日付, 時, 始めてから何日目), ...]。日ごとの集計から毎回数えるので、別に保存はしない"""
+        goal, out, n = self.conf.goal, [], 0
+        if not goal:
+            return out
+        start = self.days[0]["date"]
+        for d in self.days:
+            for h, v in enumerate(d["ng"]):
+                lap, n = n // goal, n + v
+                if n // goal > lap and (self.conf.reset or not out):
+                    took = date(*map(int, d["date"].split("-"))) - date(*map(int, start.split("-")))
+                    out.append((n // goal, d["date"], h, took.days + 1))
+                    start = d["date"]
+        return out
+
+    def is_goal(self, iso):
+        return any(g[1] == iso for g in self.goals)
 
     # ---- 日付の書き方
     def parts(self, stamp):
@@ -533,12 +553,23 @@ class Pages(object):
     def best(self, head, d, sub=None):
         return (self.L(head), self.L("blocked_n", n=score(d)), sub or link(d["date"], self.day(d["date"])))
 
-    def total(self, n):
+    def total(self, n, until):
+        """通算。until は "2026-12-31" "2026-12" "2026" のどれかで、そこまでの分を出す"""
         goal, L = self.conf.goal, self.L
-        body = "<h2>{}</h2>".format(L("total", n=n))
+        done = [g for g in self.goals if g[1][:len(until)] <= until]
+        notes = [L("goal_at", lap=lap, t=html.unescape(self.day(iso, True)), h=h, days=took) for lap, iso, h, took in reversed(done)]
+        if self.conf.reset and done:            # 届いたら0に戻して、次の周を数える
+            every, lap, n = n, n // goal + 1, n % goal
+            body = "<h2>{}</h2>".format(L("lap", lap=lap, n=n, unit=L.raw("unit")))
+            notes = [L("lap_at", lap=g[0], at=html.unescape(x)) for g, x in zip(reversed(done), notes)] + [L("lap_all", n=every, unit=L.raw("unit"))]
+        else:
+            body = "<h2>{}</h2>".format(L("total", n=n))
         if goal:
             body += '<div class="meter"><i style="width:{:.1f}%"></i></div><p class="sub">{}</p>'.format(
                 min(100.0, 100.0 * n / goal), L("goal_left", goal=goal, left=goal - n) if n < goal else L("goal_done", goal=goal))
+        if len(notes) > 5:                      # 周回が増えたら、古い記録はたたんでおく
+            notes[3:-1] = ["<details><summary>{}</summary>{}</details>".format(L("lap_older"), "<br>".join(notes[3:-1]))]
+        body += "".join('<div class="sub">{}</div>'.format(x) for x in notes)
         return '<section class="card">{}</section>'.format(body)
 
     def hours(self, q, ng, live_hour=None):
@@ -578,7 +609,9 @@ class Pages(object):
         is_best = best is d and past and not live
         diff = n - score(prev) if prev else None
         kind = "plain"
-        if is_best:
+        if self.is_goal(iso) and "goal" in (L.text.get("say") or {}):
+            kind = "goal"
+        elif is_best:
             kind = "record"
         elif diff is not None and diff > 0.2 * score(prev):
             kind = "up"
@@ -594,7 +627,7 @@ class Pages(object):
                     older.replace("<a ", '<a rel="prev" '), self.day(iso, True), newer.replace("<a ", '<a rel="next" ')),
                 self.hero(L("hero_today" if live else "hero_day"), n, L.say(kind, iso)), self.tiles(t),
                 self.hours(d["q"], d["ng"], int(d["to"][11:13]) if live else None), self.visitors(d["who"]),
-                self.total(sum(map(score, days[:i + 1]))),
+                self.total(sum(map(score, days[:i + 1])), iso),
                 '<nav class="sub">{}{}</nav>'.format(older, newer)]
         return self.shell(self.day(iso, True), iso, self.st["ran"] if live else d["ran"],
                           L("span_live" if live else "span", a=self.clock(d["from"]), b=self.clock(d["to"])), "".join(body), live)
@@ -610,8 +643,8 @@ class Pages(object):
             iso = "{}-{:02d}".format(ym, k)
             if iso in by:
                 v = score(by[iso])
-                cells.append('<a class="d{}" href="{}.html" title="{} {}"><b>{}</b><span>{:,}</span><i style="width:{:.0f}%"></i></a>'.format(
-                    " now" if iso == self.today else "", iso, self.day(iso), L("blocked_n", n=v), k, v, 100.0 * v / top))
+                cells.append('<a class="d{}" href="{}.html" title="{} {}"><b>{}{}</b><span>{:,}</span><i style="width:{:.0f}%"></i></a>'.format(
+                    " now" if iso == self.today else "", iso, self.day(iso), L("blocked_n", n=v), k, " \u2605" if self.is_goal(iso) else "", v, 100.0 * v / top))
             else:
                 cells.append('<span class="d none"><b>{}</b></span>'.format(k))
         return ('<section class="card"><div class="head"><h2>{}</h2><p class="sub">{}</p></div>'
@@ -646,7 +679,7 @@ class Pages(object):
                  + table((L("day"), L("blocked"), L("col_queries"), L("col_share")), rows) + "</details></section>")
         body = [self.hero(L("hero_month", **self.parts(ym + "-01")), total, L.say("plain", mine[-1]["date"])), self.tiles(t),
                 self.calendar(ym, by, count, float(max(map(score, mine)) or 1)), daily,
-                self.hours(q, ng), self.visitors(who), self.total(sum(score(d) for d in days if d["date"][:7] <= ym))]
+                self.hours(q, ng), self.visitors(who), self.total(sum(score(d) for d in days if d["date"][:7] <= ym), ym)]
         a, b = (html.unescape(self.day(x) + " " + self.clock(x)) for x in (mine[0]["from"], mine[-1]["to"]))
         return self.shell(self.month(ym, "month_full"), ym,
                           self.st["ran"] if live or entry else max(d["ran"] for d in mine), L("span", a=a, b=b), "".join(body), live or entry)
@@ -672,7 +705,7 @@ class Pages(object):
                             self.best("best_year", max(mine, key=score))]),
                 '<section class="card"><div class="head"><h2>{}</h2><p class="sub">{}</p></div>'.format(L("by_month"), L("by_month_note")),
                 table((L("month"), L("blocked"), L("col_queries"), L("col_share"), L("recorded")), rows), columns(items), "</section>",
-                self.visitors(who), self.total(sum(score(d) for d in days if d["date"][:4] <= y))]
+                self.visitors(who), self.total(sum(score(d) for d in days if d["date"][:4] <= y), y)]
         a, b = (html.unescape(self.day(x)) for x in (mine[0]["from"], mine[-1]["to"]))
         return self.shell(L("year_name", y=y), y, self.st["ran"] if live else max(d["ran"] for d in mine),
                           L("span", a=a, b=b), "".join(body), live)
@@ -681,7 +714,7 @@ class Pages(object):
 # ---------------------------------------------------------------- 動かす
 def signature(conf, lang, labels):
     """設定・言葉・呼び名のどれかが変わったら、全ページを作り直すための目印"""
-    src = [VERSION, conf.title, conf.monday, conf.top, conf.goal, conf.unknown, conf.timezone, lang.text, labels.maps]
+    src = [VERSION, conf.title, conf.monday, conf.top, conf.goal, conf.reset, conf.unknown, conf.timezone, lang.text, labels.maps]
     return hashlib.sha256(json.dumps(src, sort_keys=True).encode("utf-8")).hexdigest()
 
 

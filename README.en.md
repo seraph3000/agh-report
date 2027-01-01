@@ -4,6 +4,10 @@ Hourly static reports, with a calendar, from the query log of [AdGuard Home](htt
 
 This is an unofficial personal project and is not affiliated with AdGuard. ([日本語](README.md))
 
+![Monthly page with the blocked total, calendar and daily chart](docs/screenshot-en.png)
+
+(The numbers in the picture are made up.)
+
 - **Opening a page never triggers any processing.** Only the timer does
 - **Log lines are read once.** Daily totals are kept separately, so your history outlives AdGuard Home's log retention
 - Browse by **year → month (calendar) → day → hour**
@@ -12,7 +16,7 @@ This is an unofficial personal project and is not affiliated with AdGuard. ([日
 
 ## Before you install
 
-- **Do not expose it to the internet.** It is meant for your own network
+- **Do not expose it to the internet.** It is meant for your own network. [Here is why](#do-not-put-it-on-the-internet)
 - **There is no login. If you need one, please set it up yourself.** See [Adding a login](#adding-a-login)
 - There is no settings page either. Edit the files on the server
 - Device names, IP addresses and allowed domains never appear. **Blocked names do**, so look through the pages before you share them at home. With `unknown = hide`, only names that have a label are listed
@@ -32,28 +36,50 @@ sudo systemctl enable agh-report.timer agh-report-web.service
 sudo systemctl restart agh-report.timer agh-report-web.service
 ```
 
-By default the pages open only on the server itself. To open them from other devices, set `listen` under `[web]` to the server's LAN address and allow `port` in your firewall. If you serve `/srv/agh-report` with nginx or Apache, you do not need `agh-report-web.service`.
+By default the pages open only on the server itself. To open them from other devices, set `listen` under `[web]` to the server's LAN address and allow `port` in your firewall. If you use nginx or Apache, see [Using your own web server](#using-your-own-web-server).
 
 To upgrade, run `sudo sh install.sh` again. It keeps `/etc/agh-report` and your recorded data.
 
+## Using your own web server
+
+There are two ways, and they treat the **bundled web service (`agh-report-web.service`) in opposite ways**.
+
+| Setup | Bundled web service | `listen` |
+|---|---|---|
+| A. Your web server serves `/srv/agh-report` directly | **Stop it** | Not used |
+| B. Your web server, on the same machine, acts as a reverse proxy | **Keep it running** | Leave at `127.0.0.1` |
+
+For A, stop the bundled web service.
+
+```sh
+sudo systemctl disable --now agh-report-web.service
+```
+
+Running `install.sh` again does not start it once you have stopped it. The steps it prints at the end do include `agh-report-web.service`, so leave that name out.
+
+For B, here is an example for Apache (needs `mod_proxy` and `mod_proxy_http`).
+
+```apache
+RedirectMatch ^/agh-report$ /agh-report/
+<Location "/agh-report/">
+    ProxyPass        http://127.0.0.1:8081/
+    ProxyPassReverse http://127.0.0.1:8081/
+</Location>
+```
+
+Links inside the pages stay within their own folder, so you can change `/agh-report/` to any path. If you get a 503 on a RHEL-based system, SELinux may be blocking the proxy. `sudo setsebool -P httpd_can_network_connect on` allows it.
+
 ## Adding a login
 
-This tool only serves finished pages. If you need a login, use the authentication of your own web server, such as Basic authentication in nginx or Apache.
+This tool only serves finished pages. If you need a login, use setup A or B above and add authentication, such as Basic authentication, in your web server. In the example for B, it goes inside `<Location>`.
 
-1. Serve `/srv/agh-report` from your web server and protect it there
-2. Stop the bundled web service. While it runs, the pages stay **open without a login** on `port`
+- **Do not leave the bundled web service reachable from other devices.** Even with a login on your web server, the pages would stay **open without a login** on `port`. With A, stop the service. With B, set `listen` to `127.0.0.1`
+- If you changed `listen` to the LAN address earlier, set it back to `127.0.0.1`, run `sudo systemctl restart agh-report-web.service`, and close `port` in your firewall
+- Over plain HTTP, Basic authentication sends the password unencrypted. Use it together with HTTPS
 
-   ```sh
-   sudo systemctl disable --now agh-report-web.service
-   ```
+## Do not put it on the internet
 
-3. Over plain HTTP, Basic authentication sends the password unencrypted. Use it together with HTTPS
-
-Running `install.sh` again does not start the web service once you have stopped it. The steps it prints at the end do include `agh-report-web.service`, so leave that name out.
-
-## Before you put it on the internet
-
-The pages are self-contained, so a copy of `/srv/agh-report` works on any web server. Even so, **publishing them as they are is not recommended**.
+The pages are self-contained, so a copy of `/srv/agh-report` would work on any web server. Even so, **do not publish them**.
 
 - **They show when you are away.** Hourly counts reveal when people are home and when they are travelling. An automatic hourly upload turns that into a near-live feed
 - **They show what you use.** Blocked names hint at your apps, games and devices
@@ -99,6 +125,16 @@ Run `python3 tools/update-labels.py` to refresh `companiesdb.json`. This is the 
 ## Add a language
 
 Copy `lang/en.json`, translate it, and set `lang` to its name. A file may contain only the texts you want to change, plus `"extends": "en"`.
+
+## Goal for the total
+
+```ini
+[report]
+goal = 65535
+goal_reset = yes
+```
+
+`goal` adds a progress bar for the total, and the date it was reached. That day also gets a star in the calendar. With `goal_reset = yes`, the counter goes back to zero each time and starts the next lap. Only the display is reset; no records are deleted.
 
 ## How it counts
 

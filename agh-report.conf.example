@@ -26,6 +26,10 @@ lang = ja
 # 通算の目標。0 なら出さない / Goal for the total count. 0 = off
 #goal = 0
 
+# 目標に届いたら 0 に戻して、次の周を数えるか: yes / no(全部を足した数も残る)
+# Start again from zero after reaching the goal. The overall total is still shown
+#goal_reset = no
+
 [labels]
 # 呼び名のファイル。左が優先。空にすると、すべてドメイン名のまま
 # Label files in labels/, first one wins. Empty = show plain domain names
